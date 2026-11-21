@@ -1,4 +1,13 @@
-from flask import Blueprint, jsonify, request
+from flask import (
+    Blueprint,
+    abort,
+    flash,
+    jsonify,
+    redirect,
+    render_template,
+    request,
+    url_for,
+)
 from app.services import (
     DuplicateRatingError,
     InvalidMediaDataError,
@@ -8,8 +17,10 @@ from app.services import (
 )
 
 api_bp = Blueprint("api", __name__, url_prefix="/api")
+ui_bp = Blueprint("ui", __name__)
 
 
+# --- API Error Handlers ---
 @api_bp.errorhandler(InvalidRatingError)
 @api_bp.errorhandler(InvalidMediaDataError)
 def handle_bad_request(error: Exception):
@@ -26,9 +37,9 @@ def handle_not_found(error: Exception):
     return jsonify({"error": str(error)}), 404
 
 
+# --- API Endpoints ---
 @api_bp.route("/media", methods=["POST"])
 def create_media():
-    """Create a new media item."""
     data = request.get_json(silent=True) or {}
     title = data.get("title")
     media_type = data.get("type")
@@ -40,7 +51,6 @@ def create_media():
 
 @api_bp.route("/media", methods=["GET"])
 def list_media():
-    """List all media items, optionally filtered by type."""
     media_type = request.args.get("type")
     service = get_media_service()
     items = service.get_all(media_type=media_type)
@@ -49,7 +59,6 @@ def list_media():
 
 @api_bp.route("/media/<int:media_id>", methods=["GET"])
 def get_media(media_id: int):
-    """Get a single media item by ID."""
     service = get_media_service()
     item = service.get_by_id(media_id)
     return jsonify(item.to_dict()), 200
@@ -57,7 +66,6 @@ def get_media(media_id: int):
 
 @api_bp.route("/media/<int:media_id>/ratings", methods=["POST"])
 def add_rating(media_id: int):
-    """Add a rating to a media item."""
     data = request.get_json(silent=True) or {}
     score = data.get("score") if "score" in data else data.get("rating")
 
@@ -68,7 +76,64 @@ def add_rating(media_id: int):
 
 @api_bp.route("/media/<int:media_id>/average", methods=["GET"])
 def get_average_rating(media_id: int):
-    """Get the average rating for a media item."""
     service = get_media_service()
     item = service.get_by_id(media_id)
     return jsonify({"average": item.average_rating}), 200
+
+
+# --- UI Views ---
+@ui_bp.route("/")
+def index():
+    media_type = request.args.get("type")
+    service = get_media_service()
+    items = service.get_all(media_type=media_type)
+    return render_template("index.html", items=items, selected_type=media_type)
+
+
+@ui_bp.route("/media/add", methods=["GET", "POST"])
+def add_media():
+    if request.method == "POST":
+        title = request.form.get("title")
+        media_type = request.form.get("type")
+        service = get_media_service()
+        try:
+            item = service.create(title=title, media_type=media_type)
+            flash("Media item added successfully!", "success")
+            return redirect(url_for("ui.media_detail", media_id=item.id))
+        except InvalidMediaDataError as e:
+            flash(str(e), "error")
+            return (
+                render_template("add_media.html", title=title, media_type=media_type),
+                400,
+            )
+    return render_template("add_media.html")
+
+
+@ui_bp.route("/media/<int:media_id>", methods=["GET", "POST"])
+def media_detail(media_id: int):
+    service = get_media_service()
+    if request.method == "POST":
+        return rate_media(media_id)
+
+    try:
+        item = service.get_by_id(media_id)
+        return render_template("media_detail.html", item=item)
+    except MediaNotFoundError:
+        abort(404)
+
+
+@ui_bp.route("/media/<int:media_id>/rate", methods=["POST"])
+def rate_media(media_id: int):
+    raw_score = request.form.get("score")
+    service = get_media_service()
+    try:
+        if raw_score is None or not raw_score.strip().lstrip("-").isdigit():
+            raise InvalidRatingError("Rating score must be an integer between 1 and 10.")
+        score = int(raw_score)
+        service.add_rating(media_id=media_id, score=score)
+        flash("Rating submitted successfully!", "success")
+    except (InvalidRatingError, DuplicateRatingError) as e:
+        flash(str(e), "error")
+    except MediaNotFoundError:
+        abort(404)
+    return redirect(url_for("ui.media_detail", media_id=media_id))

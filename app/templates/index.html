@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+
+{% block title %}Media Library - Media Rating App{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="filter-bar">
+    <div class="filter-links">
+      <a href="{{ url_for('ui.index') }}" class="filter-btn {% if not selected_type %}active{% endif %}">All</a>
+      <a href="{{ url_for('ui.index', type='MOVIE') }}" class="filter-btn {% if selected_type == 'MOVIE' %}active{% endif %}">Movies</a>
+      <a href="{{ url_for('ui.index', type='GAME') }}" class="filter-btn {% if selected_type == 'GAME' %}active{% endif %}">Games</a>
+      <a href="{{ url_for('ui.index', type='BOOK') }}" class="filter-btn {% if selected_type == 'BOOK' %}active{% endif %}">Books</a>
+    </div>
+    <a href="{{ url_for('ui.add_media') }}" class="btn">Add media</a>
+  </div>
+
+  {% if items %}
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Title</th>
+        <th>Type</th>
+        <th>Average Rating</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in items %}
+      <tr>
+        <td>{{ item.id }}</td>
+        <td><strong><a href="{{ url_for('ui.media_detail', media_id=item.id) }}">{{ item.title }}</a></strong></td>
+        <td><span class="badge badge-{{ item.type }}">{{ item.type }}</span></td>
+        <td>
+          {% if item.average_rating is not none %}
+            ★ {{ item.average_rating }}
+          {% else %}
+            Brak ocen
+          {% endif %}
+        </td>
+        <td>
+          <a href="{{ url_for('ui.media_detail', media_id=item.id) }}" class="btn btn-secondary" style="padding: 0.2rem 0.6rem; font-size: 0.85rem;">View</a>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p style="text-align: center; padding: 2rem; color: #64748b;">No media items found. Click "Add media" to create one.</p>
+  {% endif %}
+</div>
+{% endblock %}

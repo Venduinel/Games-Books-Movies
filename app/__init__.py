@@ -11,16 +11,17 @@ def create_app(test_config: dict | None = None) -> Flask:
     )
 
     app.config.from_mapping(
-        SECRET_KEY="dev",
+        SECRET_KEY="dev-secret-key",
         DATA_FILE=default_data_file,
     )
 
     if test_config:
         app.config.update(test_config)
 
-    from app.routes import api_bp
+    from app.routes import api_bp, ui_bp
 
     app.register_blueprint(api_bp)
+    app.register_blueprint(ui_bp)
 
     @app.route("/ping")
     def ping():

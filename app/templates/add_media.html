@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+
+{% block title %}Add Media - Media Rating App{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width: 600px; margin: 0 auto;">
+  <h2 style="margin-bottom: 1.5rem;">Add New Media</h2>
+
+  <form method="POST" action="{{ url_for('ui.add_media') }}">
+    <div class="form-group">
+      <label for="title">Title</label>
+      <input type="text" id="title" name="title" required placeholder="e.g. Inception, Witcher 3, Dune" value="{{ title or '' }}">
+    </div>
+
+    <div class="form-group">
+      <label for="type">Type</label>
+      <select id="type" name="type" required>
+        <option value="MOVIE" {% if media_type == 'MOVIE' %}selected{% endif %}>Movie</option>
+        <option value="GAME" {% if media_type == 'GAME' %}selected{% endif %}>Game</option>
+        <option value="BOOK" {% if media_type == 'BOOK' %}selected{% endif %}>Book</option>
+      </select>
+    </div>
+
+    <div style="display: flex; gap: 1rem; align-items: center; margin-top: 1.5rem;">
+      <button type="submit" class="btn">Add Media</button>
+      <a href="{{ url_for('ui.index') }}" class="btn btn-secondary">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

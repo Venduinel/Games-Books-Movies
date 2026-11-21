@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+
+{% block title %}{{ item.title }} - Media Rating App{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width: 650px; margin: 0 auto;">
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+    <h2>{{ item.title }}</h2>
+    <span class="badge badge-{{ item.type }}">{{ item.type }}</span>
+  </div>
+
+  <div style="margin-bottom: 1.5rem; padding: 1rem; background: #f8fafc; border-radius: 6px;">
+    <p><strong>ID:</strong> {{ item.id }}</p>
+    <p><strong>Average Rating:</strong> 
+      {% if item.average_rating is not none %}
+        ★ {{ item.average_rating }} / 10 (Total ratings: {{ item.ratings|length }})
+      {% else %}
+        Brak ocen
+      {% endif %}
+    </p>
+    {% if item.ratings %}
+      <p style="font-size: 0.9rem; color: #64748b; margin-top: 0.5rem;">
+        Ratings history: {{ item.ratings | join(', ') }}
+      </p>
+    {% endif %}
+  </div>
+
+  <h3 style="margin-bottom: 1rem;">Rate this media</h3>
+  <form method="POST" action="{{ url_for('ui.rate_media', media_id=item.id) }}">
+    <div class="form-group">
+      <label for="score">Your Score (1 to 10)</label>
+      <input type="number" id="score" name="score" min="1" max="10" required placeholder="Enter integer from 1 to 10">
+    </div>
+
+    <div style="display: flex; gap: 1rem; align-items: center; margin-top: 1rem;">
+      <button type="submit" class="btn">Submit Rating</button>
+      <a href="{{ url_for('ui.index') }}" class="btn btn-secondary">Back to List</a>
+    </div>
+  </form>
+</div>
+{% endblock %}
