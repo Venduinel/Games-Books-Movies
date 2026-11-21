@@ -1,0 +1,25 @@
+import os
+from flask import Flask
+
+
+def create_app(test_config: dict | None = None) -> Flask:
+    """Create and configure the Flask application."""
+    app = Flask(__name__)
+
+    default_data_file = os.path.abspath(
+        os.path.join(os.path.dirname(__file__), "..", "data.json")
+    )
+
+    app.config.from_mapping(
+        SECRET_KEY="dev",
+        DATA_FILE=default_data_file,
+    )
+
+    if test_config:
+        app.config.update(test_config)
+
+    @app.route("/ping")
+    def ping():
+        return {"status": "ok"}
+
+    return app
