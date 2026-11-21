@@ -1,10 +1,14 @@
-import sys
+import os
 from pathlib import Path
+import sys
+import tempfile
 from unittest.mock import MagicMock
 import pytest
 
-# Ensure repository root is on sys.path
+# Ensure repository root is on sys.path before importing application modules
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from app import create_app  # noqa: E402
 
 
 @pytest.fixture
@@ -42,3 +46,24 @@ def sample_media_records():
             "rated_by": [],
         },
     ]
+
+
+@pytest.fixture
+def app():
+    """Create Flask application configured with an isolated temporary JSON file."""
+    temp_file = tempfile.NamedTemporaryFile(suffix=".json", delete=False)
+    temp_path = temp_file.name
+    temp_file.close()
+
+    application = create_app({"TESTING": True, "DATA_FILE": temp_path})
+
+    yield application
+
+    if os.path.exists(temp_path):
+        os.remove(temp_path)
+
+
+@pytest.fixture
+def client(app):
+    """Test client for making HTTP requests."""
+    return app.test_client()
