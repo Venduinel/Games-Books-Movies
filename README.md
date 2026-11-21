@@ -83,7 +83,7 @@ pytest tests/test_routes.py -v
 | `POST` | `/api/media/<id>/ratings` | Dodaje ocenę użytkownika (pole `score` w zakresie 1–10). Zwraca 400 przy błędnej wartości, 409 przy próbie ponownej oceny przez tego samego użytkownika. | `201 Created`<br>`{"id": 1, "title": "Incepcja", "type": "MOVIE", "ratings": [9]}` |
 | `GET` | `/api/media/<id>/average` | Zwraca wyliczoną średnią ocen dla danej pozycji (`null` przy braku ocen). Zwraca 404 w przypadku braku pozycji. | `200 OK`<br>`{"average": 9.0}` |
 
-# Przypadki testowe dla testera manualnego
+# Przypadki testowe dla testera manualnego (TestCase)
 
 | ID | Tytuł | Warunki początkowe | Kroki testowe | Oczekiwany rezultat |
 |---|---|---|---|---|
