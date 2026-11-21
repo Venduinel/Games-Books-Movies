@@ -202,6 +202,25 @@ input[type="text"], input[type="number"], select {
   border: 1px solid #fecaca;
 }
 
+.detail-info {
+  margin-bottom: 1.5rem;
+  padding: 1.2rem;
+  background: #f1f5f9;
+  border-radius: 6px;
+  color: #0f172a;
+}
+
+.detail-info p {
+  color: #0f172a;
+  margin-bottom: 0.35rem;
+}
+
+.detail-info .ratings-history {
+  font-size: 0.9rem;
+  color: #475569;
+  margin-top: 0.5rem;
+}
+
 @media (prefers-color-scheme: dark) {
   body {
     background-color: #0f172a;
@@ -255,5 +274,16 @@ input[type="text"], input[type="number"], select {
     background: #7f1d1d;
     color: #fecaca;
     border-color: #b91c1c;
+  }
+  .detail-info {
+    background: #0b1120;
+    border: 1px solid #334155;
+    color: #f8fafc;
+  }
+  .detail-info p {
+    color: #f8fafc;
+  }
+  .detail-info .ratings-history {
+    color: #94a3b8;
   }
 }

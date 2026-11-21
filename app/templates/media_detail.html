@@ -9,7 +9,7 @@
     <span class="badge badge-{{ item.type }}">{{ item.type }}</span>
   </div>
 
-  <div style="margin-bottom: 1.5rem; padding: 1rem; background: #f8fafc; border-radius: 6px;">
+  <div class="detail-info">
     <p><strong>ID:</strong> {{ item.id }}</p>
     <p><strong>Average Rating:</strong> 
       {% if item.average_rating is not none %}
@@ -19,7 +19,7 @@
       {% endif %}
     </p>
     {% if item.ratings %}
-      <p style="font-size: 0.9rem; color: #64748b; margin-top: 0.5rem;">
+      <p class="ratings-history">
         Ratings history: {{ item.ratings | join(', ') }}
       </p>
     {% endif %}
