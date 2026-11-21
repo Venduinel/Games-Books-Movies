@@ -18,6 +18,10 @@ def create_app(test_config: dict | None = None) -> Flask:
     if test_config:
         app.config.update(test_config)
 
+    from app.routes import api_bp
+
+    app.register_blueprint(api_bp)
+
     @app.route("/ping")
     def ping():
         return {"status": "ok"}
