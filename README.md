@@ -80,7 +80,7 @@ pytest tests/test_routes.py -v
 | `POST` | `/api/media` | Tworzy nową pozycję multimedialną. Wymaga podania niepustego `title` oraz dozwolonego `type` (`MOVIE`, `GAME`, `BOOK`). | `201 Created`<br>`{"id": 1, "title": "Incepcja", "type": "MOVIE", "ratings": []}` |
 | `GET` | `/api/media` | Zwraca listę wszystkich pozycji. Obsługuje opcjonalny parametr zapytania filtrujący po typie: `?type=MOVIE`, `?type=GAME`, `?type=BOOK`. | `200 OK`<br>`[{"id": 1, "title": "Incepcja", "type": "MOVIE", "ratings": [9]}]` |
 | `GET` | `/api/media/<id>` | Zwraca szczegółowe dane pojedynczej pozycji o podanym identyfikatorze `id`. Zwraca kod 404 w przypadku braku pozycji. | `200 OK`<br>`{"id": 1, "title": "Incepcja", "type": "MOVIE", "ratings": [9]}` |
-| `POST` | `/api/media/<id>/ratings` | Dodaje ocenę użytkownika (pole `score` w zakresie 1–10). Zwraca 400 przy błędnej wartości, 409 przy próbie ponownej oceny przez tego samego użytkownika. | `201 Created`<br>`{"id": 1, "title": "Incepcja", "type": "MOVIE", "ratings": [9]}` |
+| `POST` | `/api/media/<id>/ratings` | Dodaje ocenę użytkownika (pole `score` w zakresie 1–10, opcjonalne pole `user_id`, domyślnie `'default_user'`). Zwraca 400 przy błędnej wartości, 409 przy próbie ponownej oceny przez tego samego użytkownika. | `201 Created`<br>`{"id": 1, "title": "Incepcja", "type": "MOVIE", "ratings": [9]}` |
 | `GET` | `/api/media/<id>/average` | Zwraca wyliczoną średnią ocen dla danej pozycji (`null` przy braku ocen). Zwraca 404 w przypadku braku pozycji. | `200 OK`<br>`{"average": 9.0}` |
 
 # Przypadki testowe dla testera manualnego (TestCase)

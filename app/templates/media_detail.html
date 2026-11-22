@@ -28,6 +28,11 @@
   <h3 style="margin-bottom: 1rem;">Rate this media</h3>
   <form method="POST" action="{{ url_for('ui.rate_media', media_id=item.id) }}">
     <div class="form-group">
+      <label for="user_id">Username</label>
+      <input type="text" id="user_id" name="user_id" value="default_user" placeholder="default_user">
+    </div>
+
+    <div class="form-group">
       <label for="score">Your Score (1 to 10)</label>
       <input type="number" id="score" name="score" min="1" max="10" required placeholder="Enter integer from 1 to 10">
     </div>

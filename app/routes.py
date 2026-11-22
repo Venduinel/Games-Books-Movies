@@ -9,6 +9,7 @@ from flask import (
     url_for,
 )
 from app.services import (
+    DEFAULT_USER_ID,
     DuplicateRatingError,
     InvalidMediaDataError,
     InvalidRatingError,
@@ -68,9 +69,11 @@ def get_media(media_id: int):
 def add_rating(media_id: int):
     data = request.get_json(silent=True) or {}
     score = data.get("score") if "score" in data else data.get("rating")
+    raw_user_id = data.get("user_id")
+    user_id = str(raw_user_id).strip() if raw_user_id and str(raw_user_id).strip() else DEFAULT_USER_ID
 
     service = get_media_service()
-    item = service.add_rating(media_id=media_id, score=score)
+    item = service.add_rating(media_id=media_id, score=score, user_id=user_id)
     return jsonify(item.to_dict()), 201
 
 
@@ -125,12 +128,14 @@ def media_detail(media_id: int):
 @ui_bp.route("/media/<int:media_id>/rate", methods=["POST"])
 def rate_media(media_id: int):
     raw_score = request.form.get("score")
+    raw_user_id = request.form.get("user_id")
+    user_id = raw_user_id.strip() if raw_user_id and raw_user_id.strip() else DEFAULT_USER_ID
     service = get_media_service()
     try:
         if raw_score is None or not raw_score.strip().lstrip("-").isdigit():
             raise InvalidRatingError("Rating score must be an integer between 1 and 10.")
         score = int(raw_score)
-        service.add_rating(media_id=media_id, score=score)
+        service.add_rating(media_id=media_id, score=score, user_id=user_id)
         flash("Rating submitted successfully!", "success")
     except (InvalidRatingError, DuplicateRatingError) as e:
         flash(str(e), "error")
