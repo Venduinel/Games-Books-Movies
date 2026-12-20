@@ -52,11 +52,11 @@ Główne funkcjonalności systemu:
    [http://127.0.0.1:5000](http://127.0.0.1:5000)
 
 # Testy
-Projekt zawiera kompletny zestaw 20 automatycznych testów (10 jednostkowych oraz 10 integracyjnych) napisanych z użyciem biblioteki `pytest`.
+Projekt zawiera kompletny zestaw 28 automatycznych testów (14 jednostkowych oraz 14 integracyjnych) napisanych z użyciem biblioteki `pytest`.
 
 Pliki z testami:
-- [tests/test_services.py](tests/test_services.py) – 10 testów jednostkowych w konwencji AAA (Arrange-Act-Assert) z mockowaniem warstwy zapisu danych (`unittest.mock`).
-- [tests/test_routes.py](tests/test_routes.py) – 10 testów integracyjnych badających endpointy HTTP z użyciem `test_client()` i izolowanych plików tymczasowych JSON.
+- [tests/test_services.py](tests/test_services.py) – 14 testów jednostkowych w konwencji AAA (Arrange-Act-Assert) z mockowaniem warstwy zapisu danych (`unittest.mock`).
+- [tests/test_routes.py](tests/test_routes.py) – 14 testów integracyjnych badających endpointy HTTP oraz widoki UI z użyciem `test_client()` i izolowanych plików tymczasowych JSON.
 
 Uruchomienie wszystkich testów:
 ```bash

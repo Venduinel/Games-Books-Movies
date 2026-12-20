@@ -41,10 +41,11 @@ def test_post_media_invalid_type_returns_400(client):
 
 
 def test_get_media_empty_returns_200_and_empty_list(client):
-    # Arrange: empty database in temporary JSON file
+    # Arrange
+    endpoint = "/api/media"
 
     # Act
-    response = client.get("/api/media")
+    response = client.get(endpoint)
     data = response.get_json()
 
     # Assert
@@ -138,3 +139,62 @@ def test_get_media_average_for_missing_id_returns_404(client):
     # Assert
     assert response.status_code == 404
     assert "error" in data
+
+
+def test_get_media_by_id_existing_returns_200(client):
+    # Arrange
+    create_res = client.post("/api/media", json={"title": "Interstellar", "type": "MOVIE"})
+    media_id = create_res.get_json()["id"]
+
+    # Act
+    response = client.get(f"/api/media/{media_id}")
+    data = response.get_json()
+
+    # Assert
+    assert response.status_code == 200
+    assert data["id"] == media_id
+    assert data["title"] == "Interstellar"
+
+
+def test_get_media_by_id_missing_returns_404(client):
+    # Arrange
+    missing_id = 9999
+
+    # Act
+    response = client.get(f"/api/media/{missing_id}")
+    data = response.get_json()
+
+    # Assert
+    assert response.status_code == 404
+    assert "error" in data
+
+
+def test_get_media_average_with_multiple_users_returns_200(client):
+    # Arrange
+    create_res = client.post("/api/media", json={"title": "Gladiator", "type": "MOVIE"})
+    media_id = create_res.get_json()["id"]
+    client.post(f"/api/media/{media_id}/ratings", json={"score": 8, "user_id": "default_user"})
+    client.post(f"/api/media/{media_id}/ratings", json={"score": 10, "user_id": "alice"})
+
+    # Act
+    response = client.get(f"/api/media/{media_id}/average")
+    data = response.get_json()
+
+    # Assert
+    assert response.status_code == 200
+    assert data["average"] == 9.0
+
+
+def test_ui_add_and_rate_media_flow_renders_updated_average(client):
+    # Arrange
+    client.post("/media/add", data={"title": "Hades", "type": "GAME"})
+    client.post("/media/1/rate", data={"user_id": "bob", "score": "9"})
+
+    # Act
+    response = client.get("/media/1")
+    page_html = response.get_data(as_text=True)
+
+    # Assert
+    assert response.status_code == 200
+    assert "Hades" in page_html
+    assert "9.0" in page_html
