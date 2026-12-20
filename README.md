@@ -14,7 +14,7 @@ Główne funkcjonalności systemu:
 - Dodawanie nowych pozycji z określeniem tytułu oraz typu (`MOVIE`, `GAME`, `BOOK`).
 - Przeglądanie katalogu z możliwością filtrowania po typie medium.
 - Ocenianie pozycji w skali całkowitej od 1 do 10.
-- Blokada ponownej oceny tej samej pozycji przez tego samego użytkownika (`default_user`).
+- Obsługa oceniania przez wielu użytkowników (domyślnie `default_user`) z blokadą ponownej oceny tej samej pozycji przez tego samego użytkownika.
 - Automatyczne wyliczanie średniej arytmetycznej ocen (z obsługą braku ocen).
 - Bezpieczny, atomowy zapis danych w formacie JSON (zapewniający spójność danych poprzez pliki tymczasowe i `os.replace`).
 - Interfejs użytkownika w Jinja2 i estetycznym arkuszu stylów CSS (wspierającym jasny i ciemny motyw systemu).
@@ -55,8 +55,8 @@ Główne funkcjonalności systemu:
 Projekt zawiera kompletny zestaw 28 automatycznych testów (14 jednostkowych oraz 14 integracyjnych) napisanych z użyciem biblioteki `pytest`.
 
 Pliki z testami:
-- [tests/test_services.py](tests/test_services.py) – 14 testów jednostkowych w konwencji AAA (Arrange-Act-Assert) z mockowaniem warstwy zapisu danych (`unittest.mock`).
-- [tests/test_routes.py](tests/test_routes.py) – 14 testów integracyjnych badających endpointy HTTP oraz widoki UI z użyciem `test_client()` i izolowanych plików tymczasowych JSON.
+- [tests/test_services.py](tests/test_services.py) – 14 unikalnych testów jednostkowych w ścisłej konwencji AAA (Arrange-Act-Assert) badających logikę domenową w izolacji od dysku (`unittest.mock`).
+- [tests/test_routes.py](tests/test_routes.py) – 14 międzywarstwowych testów integracyjnych w ścisłej konwencji AAA (bez mocków) badających współpracę REST API, widoków HTML (Jinja2), serwisu oraz fizycznego pliku tymczasowego JSON z użyciem `test_client()`.
 
 Uruchomienie wszystkich testów:
 ```bash
@@ -87,16 +87,20 @@ pytest tests/test_routes.py -v
 
 | ID | Tytuł | Warunki początkowe | Kroki testowe | Oczekiwany rezultat |
 |---|---|---|---|---|
-| TC001 | Dodanie nowego filmu z poprawnymi danymi | Uruchomiona aplikacja, otwarta strona główna `/` | 1. Kliknij przycisk "Add media".<br>2. Wpisz tytuł "Matrix".<br>3. Wybierz typ "Movie".<br>4. Kliknij "Add Media". | Pozycja zostaje utworzona, następuje przekierowanie do `/media/<id>`, wyświetla się komunikat sukcesu. |
-| TC002 | Próba dodania pozycji bez tytułu | Otwarty formularz dodawania `/media/add` | 1. Pozostaw pole tytułu puste.<br>2. Wybierz typ "Game".<br>3. Kliknij "Add Media". | Formularz blokuje wysłanie (walidacja HTML5) lub zwraca błąd 400 z komunikatem o wymaganym tytule. |
-| TC003 | Dodanie pierwszej oceny dla filmu | Istnieje pozycja o ID 1 bez ocen, otwarta strona `/media/1` | 1. W sekcji "Rate this media" wprowadź wartość "8".<br>2. Kliknij "Submit Rating". | Ocena zostaje dodana, komunikat o sukcesie, średnia aktualizuje się do 8.0. |
-| TC004 | Próba ponownego ocenienia tej samej pozycji | Użytkownik ocenił pozycję ID 1 w kroku TC003 | 1. Na stronie `/media/1` wprowadź ocenę "9".<br>2. Kliknij "Submit Rating". | Wyświetla się komunikat błędu informujący, że użytkownik już ocenił tę pozycję. Średnia nie ulega zmianie. |
-| TC005 | Próba wprowadzenia oceny spoza dopuszczalnego zakresu (np. 15) | Otwarta strona `/media/1` | 1. Wpisz ocenę "15".<br>2. Kliknij "Submit Rating". | Pole numeryczne blokuje wartość lub aplikacja wyświetla komunikat o wymaganym zakresie 1–10. |
-| TC006 | Wyświetlanie statusu braku ocen | Utworzona nowa pozycja bez ocen | 1. Przejdź do strony głównej `/`.<br>2. Znajdź nowo dodany element. | W kolumnie "Average Rating" wyświetla się napis "Brak ocen". |
-| TC007 | Filtrowanie listy mediów po typie "Movies" | W bazie znajdują się filmy, gry oraz książki | 1. Na stronie głównej kliknij filtr "Movies". | Na liście widoczne są wyłącznie pozycje o typie "MOVIE". Liczba elementów odpowiada liczbie dodanych filmów. |
-| TC008 | Filtrowanie listy mediów po typie "Games" | W bazie znajdują się filmy, gry oraz książki | 1. Na stronie głównej kliknij filtr "Games". | Na liście widoczne są wyłącznie gry ("GAME"). Pozycje filmowe i książkowe są ukryte. |
-| TC009 | Wyświetlenie szczegółów nieistniejącej pozycji | Otwarta przeglądarka | 1. Wpisz w pasek adresu URL `/media/99999`. | Serwer zwraca stronę błędu 404 (Not Found). |
-| TC010 | Weryfikacja działania motywu ciemnego | Uruchomiona aplikacja w przeglądarce | 1. Zmień preferencję motywu w systemie/przeglądarce na ciemny.<br>2. Odśwież stronę `/`. | Aplikacja renderuje się w ciemnej kolorystyce, a teksty i linki pozostają w pełni czytelne i kontrastowe. |
+| TC001 | Dodanie nowego filmu z poprawnymi danymi | Uruchomiona aplikacja, otwarta strona główna `/` | 1. Kliknij przycisk "Add media".<br>2. Wpisz tytuł "Matrix".<br>3. Wybierz typ "Movie".<br>4. Kliknij "Add Media". | Pozycja zostaje utworzona, następuje przekierowanie do `/media/<id>` i wyświetla się komunikat sukcesu. |
+| TC002 | Próba dodania pozycji z pustym polem tytułu | Otwarty formularz dodawania `/media/add` | 1. Pozostaw pole tytułu puste.<br>2. Wybierz typ "Game".<br>3. Kliknij "Add Media". | Przeglądarka blokuje wysłanie formularza (walidacja HTML5 `required`) i nie tworzy nowej pozycji. |
+| TC003 | Anulowanie dodawania pozycji przyciskiem "Cancel" | Otwarty formularz dodawania `/media/add` | 1. Wpisz tytuł "Tymczasowy".<br>2. Wybierz typ "Book".<br>3. Kliknij przycisk "Cancel". | Następuje powrót na stronę główną `/`, a pozycja "Tymczasowy" nie pojawia się na liście. |
+| TC004 | Wyświetlanie statusu "Brak ocen" dla nowej pozycji bez ocen | Dodano nową pozycję bez żadnych ocen | 1. Przejdź do strony głównej `/`.<br>2. Odszukaj nowo dodany element w tabeli. | W kolumnie "Average Rating" widnieje napis "Brak ocen". |
+| TC005 | Wystawienie pierwszej oceny przez domyślnego użytkownika | Istnieje nieoceniona pozycja o ID 1, otwarta strona `/media/1` | 1. Pozostaw w polu "Username" wartość `default_user`.<br>2. Wpisz ocenę "8".<br>3. Kliknij "Submit Rating". | Wyświetla się komunikat sukcesu, a średnia aktualizuje się do `8.0 / 10 (Total ratings: 1)`. |
+| TC006 | Blokada ponownej oceny tej samej pozycji przez tego samego użytkownika | Użytkownik `default_user` ocenił już pozycję ID 1 | 1. Na stronie `/media/1` pozostaw `default_user`.<br>2. Wpisz ocenę "9".<br>3. Kliknij "Submit Rating". | Wyświetla się komunikat błędu o wcześniejszej ocenie przez tego użytkownika, a średnia pozostaje bez zmian. |
+| TC007 | Ocenienie pozycji przez drugiego użytkownika i przeliczenie średniej | Pozycja ID 1 ma ocenę `8` wystawioną przez `default_user` | 1. Na stronie `/media/1` zmień pole "Username" na `anna`.<br>2. Wpisz ocenę "10".<br>3. Kliknij "Submit Rating". | Wyświetla się komunikat sukcesu, średnia aktualizuje się do `9.0 / 10 (Total ratings: 2)`, a historia ocen pokazuje `8, 10`. |
+| TC008 | Próba wprowadzenia oceny spoza dopuszczalnego zakresu 1–10 | Otwarta strona szczegółów `/media/1` | 1. Wpisz w polu "Your Score" wartość "15".<br>2. Kliknij "Submit Rating". | Pole numeryczne blokuje wysłanie wartości spoza zakresu 1–10 i nie zmienia średniej. |
+| TC009 | Filtrowanie katalogu według wybranej kategorii ("Movies") | W bazie znajdują się filmy oraz gry | 1. Na stronie głównej `/` kliknij przycisk filtra "Movies". | W tabeli widoczne są wyłącznie pozycje z odznaką `MOVIE`, a pozostałe kategorie są ukryte. |
+| TC010 | Wyświetlenie komunikatu o braku wyników dla pustej kategorii filtra ("Books") | W bazie nie ma żadnej pozycji typu `BOOK` | 1. Na stronie głównej `/` kliknij przycisk filtra "Books". | Tabela jest ukryta, a na ekranie wyświetla się komunikat `No media items found. Click "Add media" to create one.`. |
+| TC011 | Resetowanie aktywnego filtra kategorii przyciskiem "All" | Na stronie głównej `/` aktywny jest filtr "Movies" | 1. Kliknij przycisk filtra "All". | Do tabeli wracają wszystkie pozycje z katalogu niezależnie od ich kategorii. |
+| TC012 | Przejście do szczegółów pozycji przyciskiem "View" i powrót przyciskiem "Back to List" | Na stronie głównej `/` istnieje co najmniej jedna pozycja | 1. Kliknij przycisk "View" przy wybranej pozycji.<br>2. Na stronie szczegółów kliknij "Back to List". | Pierwsze kliknięcie otwiera `/media/<id>` ze szczegółami pozycji, a drugie przywraca widok katalogu `/`. |
+| TC013 | Obsługa błędu 404 dla nieistniejącej pozycji w adresie URL | Otwarta przeglądarka z uruchomioną aplikacją | 1. Wpisz w pasku adresu URL `/media/99999` i zatwierdź Enter. | Aplikacja zwraca odpowiedź błędu HTTP 404 (Not Found). |
+| TC014 | Weryfikacja czytelności i kontrastu interfejsu w motywie ciemnym | Uruchomiona aplikacja w przeglądarce | 1. Przełącz motyw systemu/przeglądarki na ciemny.<br>2. Odśwież stronę główną `/` oraz stronę szczegółów `/media/1`. | Tło zmienia się na ciemne, a tytuły, linki, pole ID, średnia oraz formularze pozostają w pełni czytelne. |
 
 # Technologie użyte w projekcie
 - **Python 3.11+** – główny język programowania projektu.

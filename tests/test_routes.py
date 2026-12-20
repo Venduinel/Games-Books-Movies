@@ -1,74 +1,62 @@
-def test_post_media_valid_returns_201(client):
+import json
+
+
+def test_api_create_and_get_media_persists_record_to_json_file(client, app):
     # Arrange
     payload = {"title": "Inception", "type": "MOVIE"}
 
     # Act
-    response = client.post("/api/media", json=payload)
-    data = response.get_json()
+    create_res = client.post("/api/media", json=payload)
+    media_id = create_res.get_json()["id"]
+    get_res = client.get(f"/api/media/{media_id}")
+    with open(app.config["DATA_FILE"], "r", encoding="utf-8") as file:
+        disk_records = json.load(file)
 
     # Assert
-    assert response.status_code == 201
-    assert data["id"] == 1
-    assert data["title"] == "Inception"
-    assert data["type"] == "MOVIE"
-    assert data["ratings"] == []
+    assert create_res.status_code == 201
+    assert get_res.status_code == 200
+    assert disk_records[0]["title"] == "Inception"
 
 
-def test_post_media_missing_title_returns_400(client):
+def test_api_create_media_missing_title_returns_400_and_leaves_storage_empty(client):
     # Arrange
-    payload = {"title": "", "type": "MOVIE"}
+    payload = {"title": "   ", "type": "MOVIE"}
 
     # Act
     response = client.post("/api/media", json=payload)
-    data = response.get_json()
+    list_res = client.get("/api/media")
 
     # Assert
     assert response.status_code == 400
-    assert "error" in data
+    assert list_res.get_json() == []
 
 
-def test_post_media_invalid_type_returns_400(client):
+def test_api_create_media_invalid_type_returns_400_and_leaves_storage_empty(client):
     # Arrange
-    payload = {"title": "Inception", "type": "INVALID_TYPE"}
+    payload = {"title": "Inception", "type": "PODCAST"}
 
     # Act
     response = client.post("/api/media", json=payload)
-    data = response.get_json()
+    list_res = client.get("/api/media")
 
     # Assert
     assert response.status_code == 400
-    assert "error" in data
+    assert list_res.get_json() == []
 
 
-def test_get_media_empty_returns_200_and_empty_list(client):
+def test_api_list_media_returns_empty_array_on_fresh_storage(client):
     # Arrange
     endpoint = "/api/media"
 
     # Act
     response = client.get(endpoint)
-    data = response.get_json()
 
     # Assert
     assert response.status_code == 200
-    assert data == []
+    assert response.get_json() == []
 
 
-def test_get_media_after_adding_one_returns_200_with_item(client):
-    # Arrange
-    client.post("/api/media", json={"title": "The Matrix", "type": "MOVIE"})
-
-    # Act
-    response = client.get("/api/media")
-    data = response.get_json()
-
-    # Assert
-    assert response.status_code == 200
-    assert len(data) == 1
-    assert data[0]["title"] == "The Matrix"
-    assert data[0]["type"] == "MOVIE"
-
-
-def test_get_media_filter_by_type_filters_correctly(client):
+def test_api_list_media_filters_items_by_type_query_param(client):
     # Arrange
     client.post("/api/media", json={"title": "The Matrix", "type": "MOVIE"})
     client.post("/api/media", json={"title": "Witcher 3", "type": "GAME"})
@@ -80,121 +68,127 @@ def test_get_media_filter_by_type_filters_correctly(client):
 
     # Assert
     assert response.status_code == 200
-    assert len(data) == 1
-    assert data[0]["title"] == "The Matrix"
-    assert data[0]["type"] == "MOVIE"
+    assert [item["title"] for item in data] == ["The Matrix"]
 
 
-def test_post_media_ratings_valid_returns_201(client):
+def test_api_add_rating_persists_score_and_hides_rated_by_in_response(client, app):
     # Arrange
-    create_res = client.post("/api/media", json={"title": "Dune", "type": "BOOK"})
-    media_id = create_res.get_json()["id"]
+    media_id = client.post("/api/media", json={"title": "Dune", "type": "BOOK"}).get_json()["id"]
 
     # Act
     response = client.post(f"/api/media/{media_id}/ratings", json={"score": 9})
-    data = response.get_json()
+    with open(app.config["DATA_FILE"], "r", encoding="utf-8") as file:
+        disk_records = json.load(file)
 
     # Assert
     assert response.status_code == 201
-    assert data["ratings"] == [9]
+    assert "rated_by" not in response.get_json()
+    assert disk_records[0]["rated_by"] == ["default_user"]
 
 
-def test_post_media_ratings_score_out_of_range_returns_400(client):
+def test_api_add_rating_out_of_range_returns_400_without_altering_ratings(client):
     # Arrange
-    create_res = client.post("/api/media", json={"title": "Dune", "type": "BOOK"})
-    media_id = create_res.get_json()["id"]
+    media_id = client.post("/api/media", json={"title": "Dune", "type": "BOOK"}).get_json()["id"]
 
     # Act
     response = client.post(f"/api/media/{media_id}/ratings", json={"score": 15})
-    data = response.get_json()
+    stored_item = client.get(f"/api/media/{media_id}").get_json()
 
     # Assert
     assert response.status_code == 400
-    assert "error" in data
+    assert stored_item["ratings"] == []
 
 
-def test_post_media_ratings_duplicate_returns_409(client):
+def test_api_duplicate_rating_returns_409_and_keeps_original_score(client):
     # Arrange
-    create_res = client.post("/api/media", json={"title": "Dune", "type": "BOOK"})
-    media_id = create_res.get_json()["id"]
+    media_id = client.post("/api/media", json={"title": "Dune", "type": "BOOK"}).get_json()["id"]
     client.post(f"/api/media/{media_id}/ratings", json={"score": 8})
 
     # Act
-    duplicate_response = client.post(f"/api/media/{media_id}/ratings", json={"score": 10})
-    data = duplicate_response.get_json()
+    duplicate_res = client.post(f"/api/media/{media_id}/ratings", json={"score": 10})
+    stored_item = client.get(f"/api/media/{media_id}").get_json()
 
     # Assert
-    assert duplicate_response.status_code == 409
-    assert "error" in data
+    assert duplicate_res.status_code == 409
+    assert stored_item["ratings"] == [8]
 
 
-def test_get_media_average_for_missing_id_returns_404(client):
+def test_api_average_endpoint_computes_mean_across_multiple_users(client):
     # Arrange
-    non_existing_id = 9999
-
-    # Act
-    response = client.get(f"/api/media/{non_existing_id}/average")
-    data = response.get_json()
-
-    # Assert
-    assert response.status_code == 404
-    assert "error" in data
-
-
-def test_get_media_by_id_existing_returns_200(client):
-    # Arrange
-    create_res = client.post("/api/media", json={"title": "Interstellar", "type": "MOVIE"})
-    media_id = create_res.get_json()["id"]
-
-    # Act
-    response = client.get(f"/api/media/{media_id}")
-    data = response.get_json()
-
-    # Assert
-    assert response.status_code == 200
-    assert data["id"] == media_id
-    assert data["title"] == "Interstellar"
-
-
-def test_get_media_by_id_missing_returns_404(client):
-    # Arrange
-    missing_id = 9999
-
-    # Act
-    response = client.get(f"/api/media/{missing_id}")
-    data = response.get_json()
-
-    # Assert
-    assert response.status_code == 404
-    assert "error" in data
-
-
-def test_get_media_average_with_multiple_users_returns_200(client):
-    # Arrange
-    create_res = client.post("/api/media", json={"title": "Gladiator", "type": "MOVIE"})
-    media_id = create_res.get_json()["id"]
+    media_id = client.post("/api/media", json={"title": "Gladiator", "type": "MOVIE"}).get_json()["id"]
     client.post(f"/api/media/{media_id}/ratings", json={"score": 8, "user_id": "default_user"})
     client.post(f"/api/media/{media_id}/ratings", json={"score": 10, "user_id": "alice"})
 
     # Act
     response = client.get(f"/api/media/{media_id}/average")
-    data = response.get_json()
 
     # Assert
     assert response.status_code == 200
-    assert data["average"] == 9.0
+    assert response.get_json()["average"] == 9.0
 
 
-def test_ui_add_and_rate_media_flow_renders_updated_average(client):
+def test_api_request_for_nonexistent_media_returns_404_error(client):
     # Arrange
-    client.post("/media/add", data={"title": "Hades", "type": "GAME"})
+    missing_id = 9999
+
+    # Act
+    response = client.get(f"/api/media/{missing_id}")
+
+    # Assert
+    assert response.status_code == 404
+    assert "error" in response.get_json()
+
+
+def test_ui_add_media_form_creates_item_accessible_via_rest_api(client):
+    # Arrange
+    form_data = {"title": "Hades", "type": "GAME"}
+
+    # Act
+    ui_res = client.post("/media/add", data=form_data, follow_redirects=True)
+    api_res = client.get("/api/media")
+
+    # Assert
+    assert ui_res.status_code == 200
+    assert api_res.get_json()[0]["title"] == "Hades"
+
+
+def test_api_created_and_rated_media_renders_on_ui_homepage(client):
+    # Arrange
+    media_id = client.post("/api/media", json={"title": "Arrival", "type": "MOVIE"}).get_json()["id"]
+    client.post(f"/api/media/{media_id}/ratings", json={"score": 9})
+
+    # Act
+    response = client.get("/")
+    html = response.get_data(as_text=True)
+
+    # Assert
+    assert response.status_code == 200
+    assert "Arrival" in html
+    assert "9.0" in html
+
+
+def test_ui_category_filter_renders_only_selected_media_type(client):
+    # Arrange
+    client.post("/api/media", json={"title": "Arrival", "type": "MOVIE"})
+    client.post("/api/media", json={"title": "Doom", "type": "GAME"})
+
+    # Act
+    html = client.get("/?type=GAME").get_data(as_text=True)
+
+    # Assert
+    assert "Doom" in html
+    assert "Arrival" not in html
+
+
+def test_ui_duplicate_rating_shows_error_alert_and_preserves_score(client):
+    # Arrange
+    client.post("/media/add", data={"title": "Dune", "type": "BOOK"})
     client.post("/media/1/rate", data={"user_id": "bob", "score": "9"})
 
     # Act
-    response = client.get("/media/1")
-    page_html = response.get_data(as_text=True)
+    dup_html = client.post("/media/1/rate", data={"user_id": "bob", "score": "2"}, follow_redirects=True).get_data(as_text=True)
+    api_item = client.get("/api/media/1").get_json()
 
     # Assert
-    assert response.status_code == 200
-    assert "Hades" in page_html
-    assert "9.0" in page_html
+    assert "alert-error" in dup_html
+    assert api_item["ratings"] == [9]
